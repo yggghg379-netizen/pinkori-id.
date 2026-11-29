@@ -40,6 +40,7 @@ module.exports = async function handler(req, res) {
     const stateKey = `pinkori:oauth:state:${state}`;
     const savedState = await redis(["GETDEL", stateKey]);
     if (!savedState) return page(res, 400, "Authorization expired", "The sign-in request expired or was already used. Start again from PINKORI.");
+    const oauthState = JSON.parse(savedState);
 
     const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
       method: "POST",
@@ -95,6 +96,27 @@ module.exports = async function handler(req, res) {
     ]);
 
     setCookie(res, SESSION_COOKIE, sessionId, SESSION_TTL);
+
+    if (oauthState.client === "web") {
+      const webOrigin = process.env.PINKORI_WEB_CLIENT_ORIGIN;
+      if (!webOrigin) {
+        return page(res, 503, "Web Client is not configured", "Set PINKORI_WEB_CLIENT_ORIGIN in the PINKORI ID Vercel project, then try again.");
+      }
+      const handoffCode = randomToken(32);
+      await redis([
+        "SET",
+        `pinkori:handoff:${sha256(handoffCode)}`,
+        JSON.stringify({ accountId: account.id, discordId: discordUser.id, createdAt: now }),
+        "EX",
+        120
+      ]);
+      res.statusCode = 302;
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Referrer-Policy", "no-referrer");
+      res.setHeader("Location", `${webOrigin.replace(/\\/$/, "")}/?discord_code=${encodeURIComponent(handoffCode)}`);
+      return res.end();
+    }
+
     return page(res, 200, "PINKORI ID connected", "Your Discord account has been authenticated and your PINKORI ID account is ready.");
   } catch (err) {
     console.error("Discord callback error:", err);
