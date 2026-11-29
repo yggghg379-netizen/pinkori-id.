@@ -1,0 +1,103 @@
+const {
+  redis,
+  randomToken,
+  sha256,
+  setCookie,
+  json,
+  methodNotAllowed
+} = require("../../lib/server");
+
+const SESSION_COOKIE = "__Host-pinkori_session";
+const SESSION_TTL = 60 * 60 * 24 * 30;
+
+function page(res, status, title, message) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="margin:0;background:#101014;color:#f5f5f7;font:16px Arial,sans-serif;display:grid;min-height:100vh;place-items:center"><main style="max-width:440px;padding:32px;text-align:center"><h1>${title}</h1><p>${message}</p><p>You can close this page and return to PINKORI.</p></main></body></html>`);
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method !== "GET") return methodNotAllowed(res, ["GET"]);
+
+  const { code, state, error } = req.query || {};
+  if (error) return page(res, 400, "Discord authorization cancelled", "Discord did not authorize this sign-in.");
+  if (typeof code !== "string" || typeof state !== "string") {
+    return page(res, 400, "Authorization failed", "The callback is missing its authorization code or state.");
+  }
+
+  const clientId = process.env.DISCORD_CLIENT_ID;
+  const clientSecret = process.env.DISCORD_CLIENT_SECRET;
+  const redirectUri = process.env.DISCORD_REDIRECT_URI || "https://pinkori-id.vercel.app/api/discord/callback";
+
+  if (!clientId || !clientSecret) {
+    return page(res, 503, "PINKORI ID is not configured", "Discord OAuth2 credentials have not been added to the server.");
+  }
+
+  try {
+    const stateKey = `pinkori:oauth:state:${state}`;
+    const savedState = await redis(["GETDEL", stateKey]);
+    if (!savedState) return page(res, 400, "Authorization expired", "The sign-in request expired or was already used. Start again from PINKORI.");
+
+    const tokenResponse = await fetch("https://discord.com/api/oauth2/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri
+      })
+    });
+
+    const tokenData = await tokenResponse.json();
+    if (!tokenResponse.ok || !tokenData.access_token) {
+      console.error("Discord token exchange failed:", tokenData.error || tokenResponse.status);
+      return page(res, 502, "Discord sign-in failed", "Discord could not complete the authorization. Please try again.");
+    }
+
+    const userResponse = await fetch("https://discord.com/api/users/@me", {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` }
+    });
+    const discordUser = await userResponse.json();
+
+    if (!userResponse.ok || !discordUser.id) {
+      return page(res, 502, "Discord sign-in failed", "PINKORI could not retrieve your Discord profile.");
+    }
+
+    const accountKey = `pinkori:account:discord:${discordUser.id}`;
+    const existing = await redis(["GET", accountKey]);
+    const now = new Date().toISOString();
+    const account = existing ? JSON.parse(existing) : {
+      id: `pid_${discordUser.id}`,
+      provider: "discord",
+      discordId: discordUser.id,
+      createdAt: now
+    };
+
+    account.username = discordUser.global_name || discordUser.username;
+    account.discordUsername = discordUser.username;
+    account.avatar = discordUser.avatar || null;
+    account.updatedAt = now;
+
+    await redis(["SET", accountKey, JSON.stringify(account)]);
+
+    const sessionId = randomToken(32);
+    await redis([
+      "SET",
+      `pinkori:session:${sha256(sessionId)}`,
+      JSON.stringify({ accountId: account.id, discordId: discordUser.id, createdAt: now }),
+      "EX",
+      SESSION_TTL
+    ]);
+
+    setCookie(res, SESSION_COOKIE, sessionId, SESSION_TTL);
+    return page(res, 200, "PINKORI ID connected", "Your Discord account has been authenticated and your PINKORI ID account is ready.");
+  } catch (err) {
+    console.error("Discord callback error:", err);
+    return page(res, 500, "PINKORI ID error", "An internal error occurred. Please try again later.");
+  }
+};
