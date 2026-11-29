@@ -99,12 +99,14 @@ module.exports = async function handler(req, res) {
 
     const clientOrigins = {
       web: process.env.PINKORI_WEB_CLIENT_ORIGIN,
-      mobile: process.env.PINKORI_MOBILE_CLIENT_ORIGIN
+      mobile: process.env.PINKORI_MOBILE_CLIENT_ORIGIN,
+      studio: process.env.PINKORI_STUDIO_ORIGIN
     };
-    if (oauthState.client === "web" || oauthState.client === "mobile") {
+    if (["web", "mobile", "studio"].includes(oauthState.client)) {
       const clientOrigin = clientOrigins[oauthState.client];
       if (!clientOrigin) {
-        const envName = oauthState.client === "mobile" ? "PINKORI_MOBILE_CLIENT_ORIGIN" : "PINKORI_WEB_CLIENT_ORIGIN";
+        const envName = oauthState.client === "studio" ? "PINKORI_STUDIO_ORIGIN" :
+          oauthState.client === "mobile" ? "PINKORI_MOBILE_CLIENT_ORIGIN" : "PINKORI_WEB_CLIENT_ORIGIN";
         return page(res, 503, "PINKORI Client is not configured", `Set ${envName} in the PINKORI ID Vercel project, then try again.`);
       }
       const handoffCode = randomToken(32);
