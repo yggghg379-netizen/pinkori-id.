@@ -120,7 +120,7 @@ module.exports = async function handler(req, res) {
       res.statusCode = 302;
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("Referrer-Policy", "no-referrer");
-      res.setHeader("Location", `${(clientOrigin.endsWith("/") ? clientOrigin.slice(0, -1) : clientOrigin)}/?discord_code=${encodeURIComponent(handoffCode)}`);
+      res.setHeader("Location", `${(clientOrigin.endsWith("/") ? clientOrigin.slice(0, -1) : clientOrigin)}${oauthState.client === "mobile" ? "/PINKORI-%20mobile-Client-Full-Updated-v14.html" : ""}?discord_code=${encodeURIComponent(handoffCode)}`);
       return res.end();
     }
 
