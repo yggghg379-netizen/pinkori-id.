@@ -1,4 +1,4 @@
-const { redis, randomToken, json, methodNotAllowed } = require("../../lib/server");
+const { redis, randomToken, sha256, readCookie, json, methodNotAllowed } = require("../../lib/server");
 
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return methodNotAllowed(res, ["GET"]);
@@ -11,11 +11,50 @@ module.exports = async function handler(req, res) {
   }
 
   const client = typeof req.query.client === "string" ? req.query.client : "web";
-  if (!["web", "mobile"].includes(client)) {
-    return json(res, 400, { error: "Invalid client. Expected web or mobile." });
+  if (!["web", "mobile", "studio"].includes(client)) {
+    return json(res, 400, { error: "Invalid client. Expected web, mobile, or studio." });
+  }
+
+  const clientOrigins = {
+    web: process.env.PINKORI_WEB_CLIENT_ORIGIN,
+    mobile: process.env.PINKORI_MOBILE_CLIENT_ORIGIN,
+    studio: process.env.PINKORI_STUDIO_ORIGIN
+  };
+  const clientOrigin = clientOrigins[client];
+  if (!clientOrigin) {
+    const envName = client === "studio" ? "PINKORI_STUDIO_ORIGIN" :
+      client === "mobile" ? "PINKORI_MOBILE_CLIENT_ORIGIN" : "PINKORI_WEB_CLIENT_ORIGIN";
+    return json(res, 503, { error: `Set ${envName} in the PINKORI ID Vercel project.` });
   }
 
   try {
+    // Studio can reuse an existing PINKORI ID session without asking for Discord authorization again.
+    if (client === "studio") {
+      const sessionId = readCookie(req, "__Host-pinkori_session");
+      if (sessionId) {
+        const sessionData = await redis(["GET", `pinkori:session:${sha256(sessionId)}`]);
+        if (sessionData) {
+          const session = JSON.parse(sessionData);
+          const accountData = await redis(["GET", `pinkori:account:discord:${session.discordId}`]);
+          if (accountData) {
+            const handoffCode = randomToken(32);
+            await redis([
+              "SET",
+              `pinkori:handoff:${sha256(handoffCode)}`,
+              JSON.stringify({ accountId: session.accountId, discordId: session.discordId, createdAt: new Date().toISOString() }),
+              "EX",
+              120
+            ]);
+            res.statusCode = 302;
+            res.setHeader("Cache-Control", "no-store");
+            res.setHeader("Referrer-Policy", "no-referrer");
+            res.setHeader("Location", `${clientOrigin.replace(/\/$/, "")}/?discord_code=${encodeURIComponent(handoffCode)}`);
+            return res.end();
+          }
+        }
+      }
+    }
+
     const state = randomToken(32);
     await redis(["SET", `pinkori:oauth:state:${state}`, JSON.stringify({ client, createdAt: Date.now() }), "EX", 600]);
 
