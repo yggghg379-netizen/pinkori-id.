@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>PINKORI ID</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #101014;
+      color: #f5f5f7;
+      font: 16px Arial, sans-serif;
+    }
+    main {
+      width: min(100%, 440px);
+      padding: 32px;
+      border: 1px solid #292932;
+      border-radius: 20px;
+      background: #18181f;
+      text-align: center;
+    }
+    h1 { margin: 0 0 12px; font-size: 28px; }
+    p { color: #aaaab5; line-height: 1.5; }
+    a { color: #c7a6ff; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>PINKORI ID</h1>
+    <p id="status">PINKORI ID authentication service.</p>
+    <p><a href="/api/discord/authorize?client=web">Continue with Discord</a></p>
+  </main>
+  <script>
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("flow") !== "discord") return;
+
+      const client = params.get("client");
+      if (client !== "web" && client !== "mobile") {
+        document.getElementById("status").textContent =
+          "Invalid client. Return to PINKORI and try again.";
+        return;
+      }
+
+      window.location.replace(
+        "/api/discord/authorize?client=" + encodeURIComponent(client)
+      );
+    })();
+  </script>
+</body>
+</html>
