@@ -1,14 +1,17 @@
 const { redis, sha256, json, methodNotAllowed } = require("../../lib/server");
 
 module.exports = async function handler(req, res) {
-  const allowedOrigin = process.env.PINKORI_WEB_CLIENT_ORIGIN;
+  const allowedOrigins = [
+    process.env.PINKORI_WEB_CLIENT_ORIGIN,
+    process.env.PINKORI_MOBILE_CLIENT_ORIGIN
+  ].filter(Boolean);
   const origin = req.headers.origin;
 
-  if (!allowedOrigin || !origin || origin !== allowedOrigin) {
+  if (!origin || !allowedOrigins.includes(origin)) {
     return json(res, 403, { error: "Origin is not allowed." });
   }
 
-  res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+  res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -38,6 +41,7 @@ module.exports = async function handler(req, res) {
       account: {
         id: account.id,
         provider: "discord",
+        discordId: account.discordId,
         username: account.username,
         discordUsername: account.discordUsername,
         avatar: account.avatar
