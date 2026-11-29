@@ -1,0 +1,50 @@
+const { redis, sha256, json, methodNotAllowed } = require("../../lib/server");
+
+module.exports = async function handler(req, res) {
+  const allowedOrigin = process.env.PINKORI_WEB_CLIENT_ORIGIN;
+  const origin = req.headers.origin;
+
+  if (!allowedOrigin || !origin || origin !== allowedOrigin) {
+    return json(res, 403, { error: "Origin is not allowed." });
+  }
+
+  res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    return res.end();
+  }
+  if (req.method !== "POST") return methodNotAllowed(res, ["POST", "OPTIONS"]);
+
+  const code = req.body && typeof req.body.code === "string" ? req.body.code : "";
+  if (!/^[A-Za-z0-9_-]{30,100}$/.test(code)) {
+    return json(res, 400, { error: "A valid one-time code is required." });
+  }
+
+  try {
+    const handoff = await redis(["GETDEL", `pinkori:handoff:${sha256(code)}`]);
+    if (!handoff) return json(res, 400, { error: "This sign-in code has expired or was already used." });
+
+    const data = JSON.parse(handoff);
+    const accountData = await redis(["GET", `pinkori:account:discord:${data.discordId}`]);
+    if (!accountData) return json(res, 404, { error: "The linked PINKORI ID account could not be found." });
+
+    const account = JSON.parse(accountData);
+    return json(res, 200, {
+      authenticated: true,
+      account: {
+        id: account.id,
+        provider: "discord",
+        username: account.username,
+        discordUsername: account.discordUsername,
+        avatar: account.avatar
+      }
+    });
+  } catch (error) {
+    console.error("Discord handoff redeem error:", error);
+    return json(res, 500, { error: "Could not complete the Discord sign-in." });
+  }
+};
