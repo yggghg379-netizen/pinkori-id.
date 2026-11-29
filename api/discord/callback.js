@@ -97,10 +97,15 @@ module.exports = async function handler(req, res) {
 
     setCookie(res, SESSION_COOKIE, sessionId, SESSION_TTL);
 
-    if (oauthState.client === "web") {
-      const webOrigin = process.env.PINKORI_WEB_CLIENT_ORIGIN;
-      if (!webOrigin) {
-        return page(res, 503, "Web Client is not configured", "Set PINKORI_WEB_CLIENT_ORIGIN in the PINKORI ID Vercel project, then try again.");
+    const clientOrigins = {
+      web: process.env.PINKORI_WEB_CLIENT_ORIGIN,
+      mobile: process.env.PINKORI_MOBILE_CLIENT_ORIGIN
+    };
+    if (oauthState.client === "web" || oauthState.client === "mobile") {
+      const clientOrigin = clientOrigins[oauthState.client];
+      if (!clientOrigin) {
+        const envName = oauthState.client === "mobile" ? "PINKORI_MOBILE_CLIENT_ORIGIN" : "PINKORI_WEB_CLIENT_ORIGIN";
+        return page(res, 503, "PINKORI Client is not configured", `Set ${envName} in the PINKORI ID Vercel project, then try again.`);
       }
       const handoffCode = randomToken(32);
       await redis([
@@ -113,7 +118,7 @@ module.exports = async function handler(req, res) {
       res.statusCode = 302;
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("Referrer-Policy", "no-referrer");
-      res.setHeader("Location", `${(webOrigin.endsWith("/") ? webOrigin.slice(0, -1) : webOrigin)}/?discord_code=${encodeURIComponent(handoffCode)}`);
+      res.setHeader("Location", `${(clientOrigin.endsWith("/") ? clientOrigin.slice(0, -1) : clientOrigin)}/?discord_code=${encodeURIComponent(handoffCode)}`);
       return res.end();
     }
 
