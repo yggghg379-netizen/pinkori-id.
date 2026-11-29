@@ -48,7 +48,7 @@ module.exports = async function handler(req, res) {
             res.statusCode = 302;
             res.setHeader("Cache-Control", "no-store");
             res.setHeader("Referrer-Policy", "no-referrer");
-            res.setHeader("Location", `${clientOrigin.replace(/\/$/, "")}/?discord_code=${encodeURIComponent(handoffCode)}`);
+            res.setHeader("Location", `${clientOrigin.replace(/\/$/, "")}${client === "mobile" ? "/PINKORI-%20mobile-Client-Full-Updated-v14.html" : ""}?discord_code=${encodeURIComponent(handoffCode)}`);
             return res.end();
           }
         }
