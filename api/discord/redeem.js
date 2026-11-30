@@ -3,7 +3,7 @@ const { redis, sha256, json, methodNotAllowed } = require("../../lib/server");
 module.exports = async function handler(req, res) {
   const allowedOrigins = [
     process.env.PINKORI_WEB_CLIENT_ORIGIN,
-    process.env.PINKORI_MOBILE_CLIENT_ORIGIN,
+    "https://pinkori-mobile-client.vercel.app",
     process.env.PINKORI_STUDIO_ORIGIN
   ].filter(Boolean);
   const origin = req.headers.origin;
