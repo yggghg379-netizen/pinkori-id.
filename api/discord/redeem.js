@@ -1,4 +1,4 @@
-const { redis, sha256, json, methodNotAllowed } = require("../../lib/server");
+const { redis, randomToken, sha256, json, methodNotAllowed } = require("../../lib/server");
 
 module.exports = async function handler(req, res) {
   const allowedOrigins = [
@@ -37,7 +37,16 @@ module.exports = async function handler(req, res) {
     if (!accountData) return json(res, 404, { error: "The linked PINKORI ID account could not be found." });
 
     const account = JSON.parse(accountData);
+    const accessToken = randomToken(32);
+    await redis([
+      "SET",
+      `pinkori:api-session:${sha256(accessToken)}`,
+      JSON.stringify({ accountId: account.id, discordId: account.discordId, createdAt: new Date().toISOString() }),
+      "EX",
+      60 * 60 * 24 * 30
+    ]);
     return json(res, 200, {
+      accessToken,
       authenticated: true,
       account: {
         id: account.id,
