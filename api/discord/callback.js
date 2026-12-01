@@ -100,7 +100,7 @@ module.exports = async function handler(req, res) {
     const clientOrigins = {
       web: process.env.PINKORI_WEB_CLIENT_ORIGIN,
       mobile: "https://pinkori-mobile-client.vercel.app",
-      studio: process.env.PINKORI_STUDIO_ORIGIN
+      studio: process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"
     };
     if (["web", "mobile", "studio"].includes(oauthState.client)) {
       const clientOrigin = clientOrigins[oauthState.client];
