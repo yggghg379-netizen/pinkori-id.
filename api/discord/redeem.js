@@ -4,7 +4,8 @@ module.exports = async function handler(req, res) {
   const allowedOrigins = [
     process.env.PINKORI_WEB_CLIENT_ORIGIN,
     "https://pinkori-mobile-client.vercel.app",
-    process.env.PINKORI_STUDIO_ORIGIN
+    process.env.PINKORI_STUDIO_ORIGIN,
+    "https://pinkoristudio.vercel.app"
   ].filter(Boolean);
   const origin = req.headers.origin;
 
