@@ -30,9 +30,23 @@ module.exports = async function handler(req, res) {
     return json(res, 400, { error: "A valid one-time code is required." });
   }
 
+  const codeHash = sha256(code);
+  const handoffKey = `pinkori:handoff:${codeHash}`;
+  // Keep a short-lived result so a lost HTTP response or browser retry
+  // does not permanently consume an otherwise successful Discord sign-in.
+  const resultKey = `pinkori:handoff-result:${codeHash}`;
+
   try {
-    const handoff = await redis(["GETDEL", `pinkori:handoff:${sha256(code)}`]);
-    if (!handoff) return json(res, 400, { error: "This sign-in code has expired or was already used." });
+    const cachedResult = await redis(["GET", resultKey]);
+    if (cachedResult) return json(res, 200, JSON.parse(cachedResult));
+
+    const handoff = await redis(["GET", handoffKey]);
+    if (!handoff) {
+      // A parallel request may have completed the exchange just before this one.
+      const completedResult = await redis(["GET", resultKey]);
+      if (completedResult) return json(res, 200, JSON.parse(completedResult));
+      return json(res, 400, { error: "This sign-in code has expired or was already used. Start Discord sign-in again." });
+    }
 
     const data = JSON.parse(handoff);
     const accountData = await redis(["GET", `pinkori:account:discord:${data.discordId}`]);
@@ -47,7 +61,8 @@ module.exports = async function handler(req, res) {
       "EX",
       60 * 60 * 24 * 30
     ]);
-    return json(res, 200, {
+
+    const result = {
       accessToken,
       authenticated: true,
       account: {
@@ -58,9 +73,16 @@ module.exports = async function handler(req, res) {
         discordUsername: account.discordUsername,
         avatar: account.avatar
       }
-    });
+    };
+
+    // Save the response before deleting the handoff. Retries can safely receive
+    // the same session for five minutes if the first response was interrupted.
+    await redis(["SET", resultKey, JSON.stringify(result), "EX", 300]);
+    await redis(["DEL", handoffKey]);
+
+    return json(res, 200, result);
   } catch (error) {
     console.error("Discord handoff redeem error:", error);
-    return json(res, 500, { error: "Could not complete the Discord sign-in." });
+    return json(res, 500, { error: "Could not complete the Discord sign-in. Please retry." });
   }
 };
