@@ -98,7 +98,7 @@ module.exports = async function handler(req, res) {
     setCookie(res, SESSION_COOKIE, sessionId, SESSION_TTL);
 
     const clientOrigins = {
-      web: process.env.PINKORI_WEB_CLIENT_ORIGIN,
+      web: "https://pinkori.vercel.app",
       mobile: "https://pinkori-mobile-client.vercel.app",
       studio: process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"
     };
