@@ -2,6 +2,7 @@ const { redis, randomToken, sha256, json, methodNotAllowed } = require("../../li
 
 module.exports = async function handler(req, res) {
   const allowedOrigins = [
+    "https://pinkori.vercel.app",
     process.env.PINKORI_WEB_CLIENT_ORIGIN,
     "https://pinkori-mobile-client.vercel.app",
     process.env.PINKORI_STUDIO_ORIGIN,
