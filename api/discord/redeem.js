@@ -58,7 +58,21 @@ module.exports = async function handler(req, res) {
     if (!handoff) {
       // A parallel request may have completed the exchange just before this one.
       const completedResult = await redis(["GET", resultKey]);
-      if (completedResult) return json(res, 200, JSON.parse(completedResult));
+      if (completedResult) {
+        const completed = JSON.parse(completedResult);
+        const completedDiscordId = String(completed.account?.discordId || "");
+        const completedBanRaw = completedDiscordId ? await redis(["GET", `pinkori:moderation:ban:${completedDiscordId}`]) : null;
+        if (completedBanRaw) {
+          const completedBan = JSON.parse(completedBanRaw);
+          if (!completedBan.expiresAt || Date.parse(completedBan.expiresAt) > Date.now()) {
+            return json(res, 403, { error: "This PINKORI account is banned.", code: "ACCOUNT_BANNED", ban: {
+              reason: completedBan.reason || "No reason provided.", createdAt: completedBan.createdAt || null, expiresAt: completedBan.expiresAt || null
+            }});
+          }
+          await redis(["DEL", `pinkori:moderation:ban:${completedDiscordId}`]);
+        }
+        return json(res, 200, completed);
+      }
       return json(res, 400, { error: "This sign-in code has expired or was already used. Start Discord sign-in again." });
     }
 
