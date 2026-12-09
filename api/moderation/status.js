@@ -1,0 +1,49 @@
+const { redis, sha256, json, methodNotAllowed } = require("../../lib/server");
+
+const ALLOWED_ORIGINS = [
+  "https://pinkori.vercel.app",
+  process.env.PINKORI_WEB_CLIENT_ORIGIN,
+  "https://pinkori-mobile-client.vercel.app",
+  process.env.PINKORI_STUDIO_ORIGIN,
+  "https://pinkoristudio.vercel.app"
+].filter(Boolean);
+
+module.exports = async function handler(req, res) {
+  const origin = req.headers.origin;
+  if (!origin || !ALLOWED_ORIGINS.includes(origin)) return json(res, 403, { error: "Origin is not allowed." });
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  if (req.method === "OPTIONS") { res.statusCode = 204; return res.end(); }
+  if (req.method !== "GET") return methodNotAllowed(res, ["GET", "OPTIONS"]);
+
+  const authorization = String(req.headers.authorization || "");
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+  if (!token || token.length < 30 || token.length > 200) return json(res, 401, { error: "Authentication required." });
+
+  try {
+    const sessionRaw = await redis(["GET", `pinkori:api-session:${sha256(token)}`]);
+    if (!sessionRaw) return json(res, 401, { error: "Session expired. Sign in again." });
+    const session = JSON.parse(sessionRaw);
+    const discordId = String(session.discordId || "");
+    if (!/^\d{17,20}$/.test(discordId)) return json(res, 401, { error: "Invalid account session." });
+
+    const key = `pinkori:moderation:ban:${discordId}`;
+    const raw = await redis(["GET", key]);
+    if (!raw) return json(res, 200, { banned: false });
+    const ban = JSON.parse(raw);
+    if (ban.expiresAt && Date.parse(ban.expiresAt) <= Date.now()) {
+      await redis(["DEL", key]);
+      return json(res, 200, { banned: false });
+    }
+    return json(res, 200, { banned: true, ban: {
+      reason: ban.reason || "No reason provided.",
+      createdAt: ban.createdAt || null,
+      expiresAt: ban.expiresAt || null
+    }});
+  } catch (error) {
+    console.error("Moderation status error:", error);
+    return json(res, 500, { error: "Could not verify account status." });
+  }
+};
