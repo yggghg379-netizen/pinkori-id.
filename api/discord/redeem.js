@@ -46,6 +46,7 @@ module.exports = async function handler(req, res) {
         const cachedBan = JSON.parse(cachedBanRaw);
         if (!cachedBan.expiresAt || Date.parse(cachedBan.expiresAt) > Date.now()) {
           return json(res, 403, { error: "This PINKORI account is banned.", code: "ACCOUNT_BANNED", ban: {
+            discordId: cachedDiscordId,
             reason: cachedBan.reason || "No reason provided.", createdAt: cachedBan.createdAt || null, expiresAt: cachedBan.expiresAt || null
           }});
         }
@@ -66,6 +67,7 @@ module.exports = async function handler(req, res) {
           const completedBan = JSON.parse(completedBanRaw);
           if (!completedBan.expiresAt || Date.parse(completedBan.expiresAt) > Date.now()) {
             return json(res, 403, { error: "This PINKORI account is banned.", code: "ACCOUNT_BANNED", ban: {
+              discordId: completedDiscordId,
               reason: completedBan.reason || "No reason provided.", createdAt: completedBan.createdAt || null, expiresAt: completedBan.expiresAt || null
             }});
           }
@@ -87,6 +89,7 @@ module.exports = async function handler(req, res) {
       const ban = JSON.parse(banData);
       if (!ban.expiresAt || Date.parse(ban.expiresAt) > Date.now()) {
         return json(res, 403, { error: "This PINKORI account is banned.", code: "ACCOUNT_BANNED", ban: {
+          discordId: String(data.discordId),
           reason: ban.reason || "No reason provided.",
           createdAt: ban.createdAt || null,
           expiresAt: ban.expiresAt || null
