@@ -53,6 +53,19 @@ module.exports = async function handler(req, res) {
     if (!accountData) return json(res, 404, { error: "The linked PINKORI ID account could not be found." });
 
     const account = JSON.parse(accountData);
+    const banKey = `pinkori:moderation:ban:${data.discordId}`;
+    const banData = await redis(["GET", banKey]);
+    if (banData) {
+      const ban = JSON.parse(banData);
+      if (!ban.expiresAt || Date.parse(ban.expiresAt) > Date.now()) {
+        return json(res, 403, { error: "This PINKORI account is banned.", code: "ACCOUNT_BANNED", ban: {
+          reason: ban.reason || "No reason provided.",
+          createdAt: ban.createdAt || null,
+          expiresAt: ban.expiresAt || null
+        }});
+      }
+      await redis(["DEL", banKey]);
+    }
     const accessToken = randomToken(32);
     await redis([
       "SET",
