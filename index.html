@@ -37,20 +37,48 @@
     <p><a href="/api/discord/authorize?client=web">Continue with Discord</a></p>
   </main>
   <script>
-    (() => {
+    (async () => {
       const params = new URLSearchParams(window.location.search);
       if (params.get("flow") !== "discord") return;
 
+      const status = document.getElementById("status");
       const client = params.get("client");
       if (client !== "web" && client !== "mobile") {
-        document.getElementById("status").textContent =
-          "Invalid client. Return to PINKORI and try again.";
+        status.textContent = "Invalid client. Return to PINKORI and try again.";
         return;
       }
 
-      window.location.replace(
-        "/api/discord/authorize?client=" + encodeURIComponent(client)
-      );
+      status.textContent = "Подключение к серверу регистрации...";
+      try {
+        const response = await fetch(
+          "/api/discord/authorize?client=" + encodeURIComponent(client) + "&format=json",
+          { method: "GET", cache: "no-store", headers: { "Accept": "application/json" } }
+        );
+
+        if (response.status === 404) {
+          status.textContent = "Сервер регистрации закрыт на техническое обслуживание.";
+          return;
+        }
+        if (response.status === 403) {
+          status.textContent = "Регистрация этим способом недоступна в вашем регионе.";
+          return;
+        }
+
+        let result = {};
+        try { result = await response.json(); } catch (_) {}
+        if (!response.ok) {
+          status.textContent = result.error || "Не удалось запустить регистрацию. Попробуйте позже.";
+          return;
+        }
+        if (!result.authorizeUrl) {
+          status.textContent = "Сервер регистрации вернул некорректный ответ.";
+          return;
+        }
+        window.location.replace(result.authorizeUrl);
+      } catch (error) {
+        console.error("PINKORI ID authorization start failed:", error);
+        status.textContent = "Не удалось подключиться к серверу регистрации. Проверьте соединение и попробуйте снова.";
+      }
     })();
   </script>
 </body>
