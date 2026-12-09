@@ -31,13 +31,14 @@ module.exports = async function handler(req, res) {
 
     const key = `pinkori:moderation:ban:${discordId}`;
     const raw = await redis(["GET", key]);
-    if (!raw) return json(res, 200, { banned: false });
+    if (!raw) return json(res, 200, { banned: false, discordId });
     const ban = JSON.parse(raw);
     if (ban.expiresAt && Date.parse(ban.expiresAt) <= Date.now()) {
       await redis(["DEL", key]);
-      return json(res, 200, { banned: false });
+      return json(res, 200, { banned: false, discordId });
     }
-    return json(res, 200, { banned: true, ban: {
+    return json(res, 200, { banned: true, discordId, ban: {
+      discordId,
       reason: ban.reason || "No reason provided.",
       offensiveItem: ban.offensiveItem || "",
       moderatorNote: ban.moderatorNote || "",
