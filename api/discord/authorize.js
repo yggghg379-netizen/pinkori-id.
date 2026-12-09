@@ -66,9 +66,14 @@ module.exports = async function handler(req, res) {
       state
     });
 
+    const authorizeUrl = `https://discord.com/oauth2/authorize?${params.toString()}`;
+    if (req.query.format === "json") {
+      return json(res, 200, { authorizeUrl });
+    }
+
     res.statusCode = 302;
     res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Location", `https://discord.com/oauth2/authorize?${params.toString()}`);
+    res.setHeader("Location", authorizeUrl);
     res.end();
   } catch (error) {
     console.error("Discord authorize error:", error);
