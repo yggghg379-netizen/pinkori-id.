@@ -38,7 +38,21 @@ module.exports = async function handler(req, res) {
 
   try {
     const cachedResult = await redis(["GET", resultKey]);
-    if (cachedResult) return json(res, 200, JSON.parse(cachedResult));
+    if (cachedResult) {
+      const cached = JSON.parse(cachedResult);
+      const cachedDiscordId = String(cached.account?.discordId || "");
+      const cachedBanRaw = cachedDiscordId ? await redis(["GET", `pinkori:moderation:ban:${cachedDiscordId}`]) : null;
+      if (cachedBanRaw) {
+        const cachedBan = JSON.parse(cachedBanRaw);
+        if (!cachedBan.expiresAt || Date.parse(cachedBan.expiresAt) > Date.now()) {
+          return json(res, 403, { error: "This PINKORI account is banned.", code: "ACCOUNT_BANNED", ban: {
+            reason: cachedBan.reason || "No reason provided.", createdAt: cachedBan.createdAt || null, expiresAt: cachedBan.expiresAt || null
+          }});
+        }
+        await redis(["DEL", `pinkori:moderation:ban:${cachedDiscordId}`]);
+      }
+      return json(res, 200, cached);
+    }
 
     const handoff = await redis(["GET", handoffKey]);
     if (!handoff) {
