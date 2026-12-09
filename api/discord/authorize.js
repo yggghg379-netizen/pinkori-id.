@@ -1,6 +1,12 @@
 const { redis, randomToken, sha256, readCookie, json, methodNotAllowed } = require("../../lib/server");
 
 module.exports = async function handler(req, res) {
+  // Public OAuth-start endpoint: clients must be able to inspect 403/404 before navigating away.
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Accept");
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") return methodNotAllowed(res, ["GET"]);
 
   const clientId = process.env.DISCORD_CLIENT_ID;
