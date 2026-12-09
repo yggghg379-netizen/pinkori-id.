@@ -39,6 +39,11 @@ module.exports = async function handler(req, res) {
     }
     return json(res, 200, { banned: true, ban: {
       reason: ban.reason || "No reason provided.",
+      offensiveItem: ban.offensiveItem || "",
+      moderatorNote: ban.moderatorNote || "",
+      supportUrl: ban.supportUrl || "",
+      duration: ban.duration || "permanent",
+      username: ban.username || "",
       createdAt: ban.createdAt || null,
       expiresAt: ban.expiresAt || null
     }});
