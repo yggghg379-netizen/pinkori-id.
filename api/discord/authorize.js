@@ -106,7 +106,9 @@ module.exports = async function handler(req, res) {
     });
 
     const authorizeUrl = `https://discord.com/oauth2/authorize?${params.toString()}`;
-    if (req.query.format === "json") {
+    // Email linking is initiated with fetch(), so always return JSON for POST.
+    // Returning a redirect here makes browsers follow Discord across origins and fail CORS.
+    if (isEmailLink || req.query.format === "json") {
       return json(res, 200, { authorizeUrl });
     }
 
