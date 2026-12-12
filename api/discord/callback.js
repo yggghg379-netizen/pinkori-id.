@@ -69,6 +69,34 @@ module.exports = async function handler(req, res) {
       return page(res, 502, "Discord sign-in failed", "PINKORI could not retrieve your Discord profile.");
     }
 
+    if (oauthState.purpose === "email-link") {
+      if (!oauthState.discordId || String(oauthState.discordId) !== String(discordUser.id)) {
+        return page(res, 403, "Discord account mismatch", "Sign in with the same Discord account that is connected to your PINKORI account.");
+      }
+      if (typeof discordUser.email !== "string" || !discordUser.email || discordUser.verified !== true) {
+        return page(res, 400, "Email not available", "Discord did not provide a verified email address. Check your Discord email settings and try again.");
+      }
+      const profileKey = `pinkori:profile:${discordUser.id}`;
+      const profileRaw = await redis(["GET", profileKey]);
+      const profile = profileRaw ? JSON.parse(profileRaw) : {};
+      profile.email = discordUser.email;
+      profile.emailVerified = true;
+      profile.emailSource = "discord";
+      profile.emailUpdatedAt = new Date().toISOString();
+      profile.updatedAt = profile.emailUpdatedAt;
+      await redis(["SET", profileKey, JSON.stringify(profile)]);
+
+      const clientOrigins = { web: "https://pinkori.vercel.app", mobile: "https://pinkori-mobile-client.vercel.app" };
+      const clientOrigin = clientOrigins[oauthState.client];
+      if (!clientOrigin) return page(res, 400, "Invalid client", "The PINKORI client could not be identified.");
+      const target = `${clientOrigin.replace(/\/$/, "")}${oauthState.client === "mobile" ? "/PINKORI-%20mobile-Client-Full-Updated-v14.html" : ""}`;
+      res.statusCode = 302;
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Referrer-Policy", "no-referrer");
+      res.setHeader("Location", target);
+      return res.end();
+    }
+
     const accountKey = `pinkori:account:discord:${discordUser.id}`;
     const existing = await redis(["GET", accountKey]);
     const now = new Date().toISOString();
