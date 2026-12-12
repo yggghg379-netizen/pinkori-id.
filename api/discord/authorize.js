@@ -50,7 +50,7 @@ module.exports = async function handler(req, res) {
     let linkedDiscordId = "";
     if (isEmailLink) {
       const authorization = String(req.headers.authorization || "");
-      const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+      const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : String(body.token || "").trim();
       if (!/^[A-Za-z0-9_-]{30,100}$/.test(token)) return json(res, 401, { error: "A valid PINKORI session is required." });
       const sessionRaw = await redis(["GET", `pinkori:api-session:${sha256(token)}`]);
       if (!sessionRaw) return json(res, 401, { error: "Your PINKORI session has expired. Sign in again." });
@@ -108,6 +108,13 @@ module.exports = async function handler(req, res) {
     const authorizeUrl = `https://discord.com/oauth2/authorize?${params.toString()}`;
     // Email linking is initiated with fetch(), so always return JSON for POST.
     // Returning a redirect here makes browsers follow Discord across origins and fail CORS.
+    if (isEmailLink && String(req.headers.accept || "").includes("text/html")) {
+      res.statusCode = 303;
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Referrer-Policy", "no-referrer");
+      res.setHeader("Location", authorizeUrl);
+      return res.end();
+    }
     if (isEmailLink || req.query.format === "json") {
       return json(res, 200, { authorizeUrl });
     }
