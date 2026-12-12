@@ -2,12 +2,19 @@ const { redis, randomToken, sha256, readCookie, json, methodNotAllowed } = requi
 
 module.exports = async function handler(req, res) {
   // Public OAuth-start endpoint: clients must be able to inspect 403/404 before navigating away.
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Accept");
+  const origin = req.headers.origin;
+  const allowedOrigins = ["https://pinkori.vercel.app", "https://pinkori-mobile-client.vercel.app"];
+  if (origin && allowedOrigins.includes(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+  } else if (origin) {
+    return json(res, 403, { error: "Origin is not allowed." });
+  }
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Accept, Content-Type, Authorization");
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.status(204).end();
-  if (req.method !== "GET") return methodNotAllowed(res, ["GET"]);
+  if (!["GET", "POST"].includes(req.method)) return methodNotAllowed(res, ["GET", "POST", "OPTIONS"]);
 
   const clientId = process.env.DISCORD_CLIENT_ID;
   const redirectUri = process.env.DISCORD_REDIRECT_URI || "https://pinkori-id.vercel.app/api/discord/callback";
@@ -16,7 +23,13 @@ module.exports = async function handler(req, res) {
     return json(res, 503, { error: "Discord OAuth2 is not configured yet. Set DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in Vercel." });
   }
 
-  const client = typeof req.query.client === "string" ? req.query.client : "web";
+  const isEmailLink = req.method === "POST";
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const client = isEmailLink ? String(body.client || "") :
+    (typeof req.query.client === "string" ? req.query.client : "web");
+  if (isEmailLink && body.purpose !== "email-link") {
+    return json(res, 400, { error: "Unsupported Discord authorization purpose." });
+  }
   if (!["web", "mobile", "studio"].includes(client)) {
     return json(res, 400, { error: "Invalid client. Expected web, mobile, or studio." });
   }
@@ -34,6 +47,26 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+    let linkedDiscordId = "";
+    if (isEmailLink) {
+      const authorization = String(req.headers.authorization || "");
+      const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+      if (!/^[A-Za-z0-9_-]{30,100}$/.test(token)) return json(res, 401, { error: "A valid PINKORI session is required." });
+      const sessionRaw = await redis(["GET", `pinkori:api-session:${sha256(token)}`]);
+      if (!sessionRaw) return json(res, 401, { error: "Your PINKORI session has expired. Sign in again." });
+      const session = JSON.parse(sessionRaw);
+      linkedDiscordId = String(session.discordId || "");
+      if (!/^\d{15,22}$/.test(linkedDiscordId)) return json(res, 401, { error: "This session is not linked to Discord." });
+      const banRaw = await redis(["GET", `pinkori:moderation:ban:${linkedDiscordId}`]);
+      if (banRaw) {
+        const ban = JSON.parse(banRaw);
+        if (!ban.expiresAt || Date.parse(ban.expiresAt) > Date.now()) {
+          return json(res, 403, { error: "This PINKORI account is banned.", code: "ACCOUNT_BANNED" });
+        }
+        await redis(["DEL", `pinkori:moderation:ban:${linkedDiscordId}`]);
+      }
+    }
+
     // Studio can reuse an existing PINKORI ID session without asking for Discord authorization again.
     if (client === "studio") {
       const sessionId = readCookie(req, "__Host-pinkori_session");
@@ -62,13 +95,13 @@ module.exports = async function handler(req, res) {
     }
 
     const state = randomToken(32);
-    await redis(["SET", `pinkori:oauth:state:${state}`, JSON.stringify({ client, createdAt: Date.now() }), "EX", 600]);
+    await redis(["SET", `pinkori:oauth:state:${state}`, JSON.stringify({ client, purpose: isEmailLink ? "email-link" : "login", discordId: linkedDiscordId || undefined, createdAt: Date.now() }), "EX", 600]);
 
     const params = new URLSearchParams({
       client_id: clientId,
       response_type: "code",
       redirect_uri: redirectUri,
-      scope: "identify",
+      scope: isEmailLink ? "identify email" : "identify",
       state
     });
 
