@@ -39,7 +39,7 @@ async function getSession(req) {
   if (!raw) return null;
   const session = JSON.parse(raw);
   const discordId = String(session.discordId || "");
-  if (!/^\\d{15,22}$/.test(discordId)) return null;
+  if (!/^\d{15,22}$/.test(discordId)) return null;
   return { ...session, discordId };
 }
 
@@ -113,8 +113,8 @@ module.exports = async function handler(req, res) {
     if (action === "login") {
       const discordId = typeof body.username === "string" ? body.username.trim() : "";
       const code = typeof body.code === "string" ? body.code : "";
-      if (!/^\\d{15,22}$/.test(discordId)) return json(res, 400, { error: "Enter your Discord ID." });
-      if (!/^\\d{6}$/.test(code)) return json(res, 400, { error: "Enter exactly 6 digits." });
+      if (!/^\d{15,22}$/.test(discordId)) return json(res, 400, { error: "Enter your Discord ID." });
+      if (!/^\d{6}$/.test(code)) return json(res, 400, { error: "Enter exactly 6 digits." });
 
       const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
       const attemptKey = `pinkori:quick-sign-in:attempts:${crypto.createHash("sha256").update(ip + ":" + discordId).digest("hex")}`;
