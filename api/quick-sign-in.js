@@ -44,13 +44,15 @@ module.exports = async function handler(req, res) {
   const username = typeof body.username === "string" ? body.username.trim() : "";
   const code = typeof body.code === "string" ? body.code : "";
 
-  if (!validUsername(username)) return json(res, 400, { error: "Username must contain 1 to 24 English letters." });
-  if (!/^\d{6}$/.test(code)) return json(res, 400, { error: "Enter exactly 6 digits." });
-
-  const normalized = username.toLowerCase();
-  const accountKey = `pinkori:quick-sign-in:account:${normalized}`;
-
   try {
+    if (action === "register" || action === "login") {
+      if (!validUsername(username)) return json(res, 400, { error: "Username must contain 1 to 24 English letters." });
+      if (!/^\d{6}$/.test(code)) return json(res, 400, { error: "Enter exactly 6 digits." });
+    }
+
+    const normalized = username.toLowerCase();
+    const accountKey = `pinkori:quick-sign-in:account:${normalized}`;
+
     if (action === "register") {
       const salt = crypto.randomBytes(16).toString("hex");
       const codeHash = await hashCode(code, salt);
