@@ -87,7 +87,7 @@ module.exports = async function handler(req, res) {
       await redis(["SET", profileKey, JSON.stringify(profile)]);
 
       const clientOrigins = { web: "https://pinkori.vercel.app", mobile: "https://pinkori-mobile-client.vercel.app" };
-      const clientOrigin = clientOrigins[oauthState.client];
+      const clientOrigin = oauthState.returnOrigin || clientOrigins[oauthState.client];
       if (!clientOrigin) return page(res, 400, "Invalid client", "The PINKORI client could not be identified.");
       const target = `${clientOrigin.replace(/\/$/, "")}${oauthState.client === "mobile" ? "/PINKORI-%20mobile-Client-Full-Updated-v14.html" : ""}`;
       res.statusCode = 302;
@@ -131,7 +131,7 @@ module.exports = async function handler(req, res) {
       studio: process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"
     };
     if (["web", "mobile", "studio"].includes(oauthState.client)) {
-      const clientOrigin = clientOrigins[oauthState.client];
+      const clientOrigin = oauthState.returnOrigin || clientOrigins[oauthState.client];
       if (!clientOrigin) {
         const envName = oauthState.client === "studio" ? "PINKORI_STUDIO_ORIGIN" :
           oauthState.client === "mobile" ? "PINKORI_MOBILE_CLIENT_ORIGIN" : "PINKORI_WEB_CLIENT_ORIGIN";
