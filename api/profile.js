@@ -77,6 +77,7 @@ module.exports = async function handler(req, res) {
     const raw = await redis(["GET", profileKey]);
     const profile = raw ? JSON.parse(raw) : {};
     profile[field] = field === "ageVerified" ? true : value;
+    if (field === "birthday") profile.ageVerified = false;
     profile.updatedAt = new Date().toISOString();
     await redis(["SET", profileKey, JSON.stringify(profile)]);
     return json(res, 200, {
