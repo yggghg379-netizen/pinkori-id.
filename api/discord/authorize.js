@@ -1,10 +1,22 @@
 const { redis, randomToken, sha256, readCookie, json, methodNotAllowed } = require("../../lib/server");
 
+function isAllowedLocalOrigin(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+      !url.username && !url.password;
+  } catch (_) {
+    return false;
+  }
+}
+
 module.exports = async function handler(req, res) {
   // Public OAuth-start endpoint: clients must be able to inspect 403/404 before navigating away.
   const origin = req.headers.origin;
+  const localOrigin = origin && isAllowedLocalOrigin(origin) ? origin : "";
   const allowedOrigins = ["https://pinkori.vercel.app", "https://pinkori-mobile-client.vercel.app"];
-  if (origin && allowedOrigins.includes(origin)) {
+  if (origin && (allowedOrigins.includes(origin) || localOrigin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
   } else if (origin) {
@@ -39,7 +51,7 @@ module.exports = async function handler(req, res) {
     mobile: "https://pinkori-mobile-client.vercel.app",
     studio: process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"
   };
-  const clientOrigin = clientOrigins[client];
+  const clientOrigin = localOrigin || clientOrigins[client];
   if (!clientOrigin) {
     const envName = client === "studio" ? "PINKORI_STUDIO_ORIGIN" :
       client === "mobile" ? "PINKORI_MOBILE_CLIENT_ORIGIN" : "PINKORI_WEB_CLIENT_ORIGIN";
@@ -95,7 +107,7 @@ module.exports = async function handler(req, res) {
     }
 
     const state = randomToken(32);
-    await redis(["SET", `pinkori:oauth:state:${state}`, JSON.stringify({ client, purpose: isEmailLink ? "email-link" : "login", discordId: linkedDiscordId || undefined, createdAt: Date.now() }), "EX", 600]);
+    await redis(["SET", `pinkori:oauth:state:${state}`, JSON.stringify({ client, returnOrigin: localOrigin || undefined, purpose: isEmailLink ? "email-link" : "login", discordId: linkedDiscordId || undefined, createdAt: Date.now() }), "EX", 600]);
 
     const params = new URLSearchParams({
       client_id: clientId,
