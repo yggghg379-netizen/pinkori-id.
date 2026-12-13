@@ -58,43 +58,13 @@ module.exports = async function handler(req, res) {
           email: typeof profile.email === "string" ? profile.email : "",
           birthday: typeof profile.birthday === "string" ? profile.birthday : "",
           emailVerified: profile.emailVerified === true,
-          ageVerified: profile.ageVerified === true,
-          estimatedAge: Number.isInteger(profile.estimatedAge) ? profile.estimatedAge : null,
-          birthdayYear: Number.isInteger(profile.birthdayYear) ? profile.birthdayYear : null
+          ageVerified: profile.ageVerified === true
         }
       });
     }
 
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const field = String(body.field || "");
-
-    if (field === "ageVerification") {
-      const estimatedAge = Number(body.estimatedAge);
-      const birthdayYear = Number(body.birthdayYear);
-      const expectedYear = new Date().getFullYear() - estimatedAge;
-      if (!Number.isInteger(estimatedAge) || estimatedAge < 8 || estimatedAge > 120 ||
-          !Number.isInteger(birthdayYear) || birthdayYear !== expectedYear) {
-        return json(res, 400, { error: "Invalid camera age verification result." });
-      }
-      const raw = await redis(["GET", profileKey]);
-      const profile = raw ? JSON.parse(raw) : {};
-      profile.estimatedAge = estimatedAge;
-      profile.birthdayYear = birthdayYear;
-      profile.ageVerified = true;
-      profile.updatedAt = new Date().toISOString();
-      await redis(["SET", profileKey, JSON.stringify(profile)]);
-      return json(res, 200, {
-        saved: true,
-        profile: {
-          email: profile.email || "",
-          birthday: profile.birthday || "",
-          emailVerified: profile.emailVerified === true,
-          ageVerified: true,
-          estimatedAge: profile.estimatedAge,
-          birthdayYear: profile.birthdayYear
-        }
-      });
-    }
     const value = typeof body.value === "string" ? body.value.trim() : "";
     if (field === "ageVerified") {
       if (value !== "true") return json(res, 400, { error: "Age verification status can only be set after verification." });
