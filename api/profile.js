@@ -57,7 +57,8 @@ module.exports = async function handler(req, res) {
         profile: {
           email: typeof profile.email === "string" ? profile.email : "",
           birthday: typeof profile.birthday === "string" ? profile.birthday : "",
-          emailVerified: profile.emailVerified === true
+          emailVerified: profile.emailVerified === true,
+          ageVerified: profile.ageVerified === true
         }
       });
     }
@@ -65,14 +66,17 @@ module.exports = async function handler(req, res) {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const field = String(body.field || "");
     const value = typeof body.value === "string" ? body.value.trim() : "";
-    if (field !== "birthday") return json(res, 400, { error: "Email can only be connected through verified Discord authorization. Unsupported profile field." });
+    if (field === "ageVerified") {
+      if (value !== "true") return json(res, 400, { error: "Age verification status can only be set after verification." });
+    } else if (field !== "birthday") {
+      return json(res, 400, { error: "Email can only be connected through verified Discord authorization. Unsupported profile field." });
+    }
     if (!value || value.length > 254) return json(res, 400, { error: "Enter a valid value." });
-
     if (field === "birthday" && !validDate(value)) return json(res, 400, { error: "Enter a valid birthday that is not in the future." });
 
     const raw = await redis(["GET", profileKey]);
     const profile = raw ? JSON.parse(raw) : {};
-    profile[field] = value;
+    profile[field] = field === "ageVerified" ? true : value;
     profile.updatedAt = new Date().toISOString();
     await redis(["SET", profileKey, JSON.stringify(profile)]);
     return json(res, 200, {
@@ -80,7 +84,8 @@ module.exports = async function handler(req, res) {
       profile: {
         email: profile.email || "",
         birthday: profile.birthday || "",
-        emailVerified: profile.emailVerified === true
+        emailVerified: profile.emailVerified === true,
+        ageVerified: profile.ageVerified === true
       }
     });
   } catch (error) {
