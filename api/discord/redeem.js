@@ -1,5 +1,16 @@
 const { redis, randomToken, sha256, json, methodNotAllowed } = require("../../lib/server");
 
+function isAllowedLocalOrigin(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" &&
+      (url.hostname === "localhost" || url.hostname === "127.0.0.1") &&
+      !url.username && !url.password;
+  } catch (_) {
+    return false;
+  }
+}
+
 module.exports = async function handler(req, res) {
   const allowedOrigins = [
     "https://pinkori.vercel.app",
@@ -10,7 +21,7 @@ module.exports = async function handler(req, res) {
   ].filter(Boolean);
   const origin = req.headers.origin;
 
-  if (!origin || !allowedOrigins.includes(origin)) {
+  if (!origin || (!allowedOrigins.includes(origin) && !isAllowedLocalOrigin(origin))) {
     return json(res, 403, { error: "Origin is not allowed." });
   }
 
