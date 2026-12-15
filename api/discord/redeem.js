@@ -66,7 +66,7 @@ module.exports = async function handler(req, res) {
       return json(res, 200, cached);
     }
 
-    const handoff = await redis(["GET", handoffKey]);
+    const handoff = await redis(["GETDEL", handoffKey]);
     if (!handoff) {
       // A parallel request may have completed the exchange just before this one.
       const completedResult = await redis(["GET", resultKey]);
