@@ -122,6 +122,8 @@ module.exports = async function handler(req, res) {
       if (attempts === 1) await redis(["EXPIRE", attemptKey, 900]);
       if (attempts > 10) return json(res, 429, { error: "Too many attempts. Try again in 15 minutes." });
 
+      const deleted = await redis(["GET", `pinkori:account:deleted:${discordId}`]);
+      if (deleted) return json(res, 403, { error: "This PINKORI account was deleted.", code: "ACCOUNT_DELETED" });
       const quickKey = `pinkori:quick-sign-in:account:${discordId}`;
       const raw = await redis(["GET", quickKey]);
       if (!raw) return json(res, 401, { error: "Incorrect Discord ID or 6-digit code." });
@@ -159,6 +161,8 @@ module.exports = async function handler(req, res) {
       const raw = await redis(["GETDEL", handoffKey]);
       if (!raw) return json(res, 401, { error: "This sign-in link has expired or was already used." });
       const handoff = JSON.parse(raw);
+      const deleted = await redis(["GET", `pinkori:account:deleted:${String(handoff.discordId || "")}`]);
+      if (deleted) return json(res, 403, { error: "This PINKORI account was deleted.", code: "ACCOUNT_DELETED" });
       const ban = await checkBan(String(handoff.discordId || ""));
       if (ban) return json(res, 403, { error: "This PINKORI account is banned.", code: "ACCOUNT_BANNED" });
       return json(res, 200, {
