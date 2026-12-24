@@ -39,6 +39,9 @@ module.exports = async function handler(req, res) {
     const discordId = String(session.discordId || "");
     if (!/^\d{15,22}$/.test(discordId)) return json(res, 401, { error: "This session is not linked to a Discord account." });
 
+    const accountRaw = await redis(["GET", `pinkori:account:discord:${discordId}`]);
+    if (!accountRaw) return json(res, 401, { error: "This PINKORI account no longer exists.", code: "ACCOUNT_DELETED" });
+
     const banKey = `pinkori:moderation:ban:${discordId}`;
     const banRaw = await redis(["GET", banKey]);
     if (banRaw) {
