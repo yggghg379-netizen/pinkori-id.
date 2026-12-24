@@ -1,4 +1,4 @@
-const { redis, sha256, readCookie, json, methodNotAllowed } = require("../../lib/server");
+const { redis, sha256, readCookie, clearCookie, json, methodNotAllowed } = require("../../lib/server");
 
 const SESSION_COOKIE = "__Host-pinkori_session";
 
@@ -13,8 +13,9 @@ module.exports = async function handler(req, res) {
     if (!session) return json(res, 200, { authenticated: false });
 
     const data = JSON.parse(session);
+    const deleted = await redis(["GET", `pinkori:account:deleted:${data.discordId}`]);
     const accountData = await redis(["GET", `pinkori:account:discord:${data.discordId}`]);
-    if (!accountData) return json(res, 200, { authenticated: false });
+    if (deleted || !accountData) { clearCookie(res, SESSION_COOKIE); return json(res, 200, { authenticated: false, code: "ACCOUNT_DELETED" }); }
 
     const account = JSON.parse(accountData);
     return json(res, 200, {
