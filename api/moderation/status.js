@@ -23,6 +23,7 @@ module.exports = async function handler(req, res) {
   if (!token || token.length < 30 || token.length > 200) return json(res, 401, { error: "Authentication required." });
 
   try {
+    const deletionMarker = await redis(["GET", `pinkori:account:deleted:${String((await redis(["GET", `pinkori:api-session:${sha256(token)}`])) ? JSON.parse(await redis(["GET", `pinkori:api-session:${sha256(token)}`])).discordId || "" : "")}`]);
     const sessionRaw = await redis(["GET", `pinkori:api-session:${sha256(token)}`]);
     if (!sessionRaw) return json(res, 401, { error: "Session expired. Sign in again." });
     const session = JSON.parse(sessionRaw);
