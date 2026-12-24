@@ -23,12 +23,14 @@ module.exports = async function handler(req, res) {
   if (!token || token.length < 30 || token.length > 200) return json(res, 401, { error: "Authentication required." });
 
   try {
-    const deletionMarker = await redis(["GET", `pinkori:account:deleted:${String((await redis(["GET", `pinkori:api-session:${sha256(token)}`])) ? JSON.parse(await redis(["GET", `pinkori:api-session:${sha256(token)}`])).discordId || "" : "")}`]);
     const sessionRaw = await redis(["GET", `pinkori:api-session:${sha256(token)}`]);
     if (!sessionRaw) return json(res, 401, { error: "Session expired. Sign in again." });
     const session = JSON.parse(sessionRaw);
     const discordId = String(session.discordId || "");
-    if (!/^\d{17,20}$/.test(discordId)) return json(res, 401, { error: "Invalid account session." });
+    if (!/^\\d{17,20}$/.test(discordId)) return json(res, 401, { error: "Invalid account session." });
+    const deletionMarker = await redis(["GET", `pinkori:account:deleted:${discordId}`]);
+    const accountRaw = await redis(["GET", `pinkori:account:discord:${discordId}`]);
+    if (deletionMarker || !accountRaw) return json(res, 401, { error: "This PINKORI account was deleted.", code: "ACCOUNT_DELETED" });
 
     const key = `pinkori:moderation:ban:${discordId}`;
     const raw = await redis(["GET", key]);
