@@ -69,6 +69,11 @@ module.exports = async function handler(req, res) {
       return page(res, 502, "Discord sign-in failed", "PINKORI could not retrieve your Discord profile.");
     }
 
+    const deletionMarker = await redis(["GET", `pinkori:account:deleted:${discordUser.id}`]);
+    if (deletionMarker) {
+      return page(res, 403, "PINKORI account deleted", "This PINKORI account was permanently deleted. Contact PINKORI support if you believe this was a mistake.");
+    }
+
     if (oauthState.purpose === "email-link") {
       if (!oauthState.discordId || String(oauthState.discordId) !== String(discordUser.id)) {
         return page(res, 403, "Discord account mismatch", "Sign in with the same Discord account that is connected to your PINKORI account.");
