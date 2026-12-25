@@ -88,6 +88,18 @@ module.exports = async function handler(req, res) {
         const sessionData = await redis(["GET", `pinkori:session:${sha256(sessionId)}`]);
         if (sessionData) {
           const session = JSON.parse(sessionData);
+          const deleted = await redis(["GET", `pinkori:account:deleted:${session.discordId}`]);
+          if (deleted) return json(res, 403, { error: "This PINKORI account was permanently deleted.", code: "ACCOUNT_DELETED" });
+          const banKey = `pinkori:moderation:ban:${session.discordId}`;
+          const banRaw = await redis(["GET", banKey]);
+          if (banRaw) {
+            let ban = {};
+            try { ban = JSON.parse(banRaw); } catch (_) {}
+            if (!ban.expiresAt || Date.parse(ban.expiresAt) > Date.now()) {
+              return json(res, 403, { error: "This PINKORI account is banned.", code: "ACCOUNT_BANNED" });
+            }
+            await redis(["DEL", banKey]);
+          }
           const accountData = await redis(["GET", `pinkori:account:discord:${session.discordId}`]);
           if (accountData) {
             const handoffCode = randomToken(32);
@@ -101,7 +113,7 @@ module.exports = async function handler(req, res) {
             res.statusCode = 302;
             res.setHeader("Cache-Control", "no-store");
             res.setHeader("Referrer-Policy", "no-referrer");
-            res.setHeader("Location", `${clientOrigin.replace(/\/$/, "")}${client === "mobile" ? "/PINKORI-%20mobile-Client-Full-Updated-v14.html" : client === "studio" ? "/mobile-client.html" : ""}?discord_code=${encodeURIComponent(handoffCode)}`);
+            res.setHeader("Location", `${clientOrigin.replace(/\/$/, "")}${client === "mobile" ? "/PINKORI-%20mobile-Client-Full-Updated-v14.html" : ""}?discord_code=${encodeURIComponent(handoffCode)}`);
             return res.end();
           }
         }
