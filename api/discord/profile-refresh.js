@@ -50,7 +50,6 @@ module.exports = async function handler(req, res) {
         client_secret: clientSecret,
         grant_type: "refresh_token",
         refresh_token: saved.refreshToken,
-        redirect_uri: redirectUri
       })
     });
     const tokenData = await tokenResponse.json();
