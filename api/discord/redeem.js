@@ -52,6 +52,8 @@ module.exports = async function handler(req, res) {
     if (cachedResult) {
       const cached = JSON.parse(cachedResult);
       const cachedDiscordId = String(cached.account?.discordId || "");
+      const cachedDeleted = cachedDiscordId ? await redis(["GET", `pinkori:account:deleted:${cachedDiscordId}`]) : null;
+      if (cachedDeleted) return json(res, 403, { error: "This PINKORI account was permanently deleted.", code: "ACCOUNT_DELETED" });
       const cachedBanRaw = cachedDiscordId ? await redis(["GET", `pinkori:moderation:ban:${cachedDiscordId}`]) : null;
       if (cachedBanRaw) {
         const cachedBan = JSON.parse(cachedBanRaw);
@@ -73,6 +75,8 @@ module.exports = async function handler(req, res) {
       if (completedResult) {
         const completed = JSON.parse(completedResult);
         const completedDiscordId = String(completed.account?.discordId || "");
+        const completedDeleted = completedDiscordId ? await redis(["GET", `pinkori:account:deleted:${completedDiscordId}`]) : null;
+        if (completedDeleted) return json(res, 403, { error: "This PINKORI account was permanently deleted.", code: "ACCOUNT_DELETED" });
         const completedBanRaw = completedDiscordId ? await redis(["GET", `pinkori:moderation:ban:${completedDiscordId}`]) : null;
         if (completedBanRaw) {
           const completedBan = JSON.parse(completedBanRaw);
@@ -90,6 +94,8 @@ module.exports = async function handler(req, res) {
     }
 
     const data = JSON.parse(handoff);
+    const deletedMarker = await redis(["GET", `pinkori:account:deleted:${data.discordId}`]);
+    if (deletedMarker) return json(res, 403, { error: "This PINKORI account was permanently deleted.", code: "ACCOUNT_DELETED" });
     const accountData = await redis(["GET", `pinkori:account:discord:${data.discordId}`]);
     if (!accountData) return json(res, 404, { error: "The linked PINKORI ID account could not be found." });
 
