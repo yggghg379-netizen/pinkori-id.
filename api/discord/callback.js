@@ -136,7 +136,7 @@ module.exports = async function handler(req, res) {
     const clientOrigins = {
       web: "https://pinkori.vercel.app",
       mobile: "https://pinkori-mobile-client.vercel.app",
-      studio: "https://pinkoristudio.vercel.app",
+      studio: "https://pinkoristudio-mobile.vercel.app",
       "web-studio": "https://pinkoristudio.vercel.app"
     };
     if (["web", "mobile", "studio", "web-studio"].includes(oauthState.client)) {
