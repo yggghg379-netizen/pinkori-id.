@@ -3,6 +3,7 @@ const { redis, sha256, json, methodNotAllowed } = require("../../lib/server");
 const ALLOWED_ORIGINS = [
   "https://pinkori.vercel.app",
   "https://pinkori-mobile-client.vercel.app",
+  "https://pinkoristudio.vercel.app",
   process.env.PINKORI_STUDIO_ORIGIN
 ].filter(Boolean);
 
