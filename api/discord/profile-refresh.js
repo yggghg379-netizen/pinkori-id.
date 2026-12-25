@@ -4,6 +4,7 @@ const ALLOWED_ORIGINS = [
   "https://pinkori.vercel.app",
   "https://pinkori-mobile-client.vercel.app",
   "https://pinkoristudio.vercel.app",
+  "https://pinkoristudio-mobile.vercel.app",
   process.env.PINKORI_STUDIO_ORIGIN,
   process.env.PINKORI_WEB_STUDIO_ORIGIN,
   "https://studio.vercel.app"
@@ -28,7 +29,7 @@ module.exports = async function handler(req, res) {
     if (!sessionRaw) return json(res, 401, { error: "Your PINKORI session has expired." });
     const session = JSON.parse(sessionRaw);
     const discordId = String(session.discordId || "");
-    if (!/^\d{15,22}$/.test(discordId)) return json(res, 401, { error: "Invalid Discord session." });
+    if (!/^\\d{15,22}$/.test(discordId)) return json(res, 401, { error: "Invalid Discord session." });
     const deleted = await redis(["GET", `pinkori:account:deleted:${discordId}`]);
     if (deleted) return json(res, 403, { error: "This PINKORI account was deleted.", code: "ACCOUNT_DELETED" });
 
