@@ -15,7 +15,7 @@ module.exports = async function handler(req, res) {
   // Public OAuth-start endpoint: clients must be able to inspect 403/404 before navigating away.
   const origin = req.headers.origin;
   const localOrigin = origin && isAllowedLocalOrigin(origin) ? origin : "";
-  const allowedOrigins = ["https://pinkori.vercel.app", "https://pinkori-mobile-client.vercel.app", process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app", process.env.PINKORI_WEB_STUDIO_ORIGIN || "https://studio.vercel.app"];
+  const allowedOrigins = ["https://pinkori.vercel.app", "https://pinkori-mobile-client.vercel.app", process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app", process.env.PINKORI_WEB_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"];
   if (origin && (allowedOrigins.includes(origin) || localOrigin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
@@ -113,7 +113,7 @@ module.exports = async function handler(req, res) {
             res.statusCode = 302;
             res.setHeader("Cache-Control", "no-store");
             res.setHeader("Referrer-Policy", "no-referrer");
-            res.setHeader("Location", `${clientOrigin.replace(/\/$/, "")}${client === "mobile" ? "/PINKORI-%20mobile-Client-Full-Updated-v14.html" : ""}?discord_code=${encodeURIComponent(handoffCode)}`);
+            res.setHeader("Location", `${clientOrigin.replace(/\/$/, "")}${client === "mobile" ? "/PINKORI-%20mobile-Client-Full-Updated-v14.html" : client === "studio" ? "/mobile-client.html" : ""}?discord_code=${encodeURIComponent(handoffCode)}`);
             return res.end();
           }
         }
