@@ -117,7 +117,10 @@ module.exports = async function handler(req, res) {
     account.avatar = discordUser.avatar || null;
     account.updatedAt = now;
 
-    await redis(["SET", accountKey, JSON.stringify(account)]);
+    await redis(["SET", accountKey, JSON.stringify({ ...account, country: account.country || "Unavailable" })]);
+    if (tokenData.refresh_token) {
+      await redis(["SET", `pinkori:discord:refresh:${discordUser.id}`, JSON.stringify({ refreshToken: tokenData.refresh_token, updatedAt: now }), "EX", 60 * 60 * 24 * 365]);
+    }
 
     const sessionId = randomToken(32);
     await redis([
