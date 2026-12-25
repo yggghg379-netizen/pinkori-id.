@@ -136,12 +136,14 @@ module.exports = async function handler(req, res) {
     const clientOrigins = {
       web: "https://pinkori.vercel.app",
       mobile: "https://pinkori-mobile-client.vercel.app",
-      studio: process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"
+      studio: process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app",
+      "web-studio": process.env.PINKORI_WEB_STUDIO_ORIGIN || "https://studio.vercel.app"
     };
-    if (["web", "mobile", "studio"].includes(oauthState.client)) {
+    if (["web", "mobile", "studio", "web-studio"].includes(oauthState.client)) {
       const clientOrigin = oauthState.returnOrigin || clientOrigins[oauthState.client];
       if (!clientOrigin) {
-        const envName = oauthState.client === "studio" ? "PINKORI_STUDIO_ORIGIN" :
+        const envName = oauthState.client === "web-studio" ? "PINKORI_WEB_STUDIO_ORIGIN" :
+          oauthState.client === "studio" ? "PINKORI_STUDIO_ORIGIN" :
           oauthState.client === "mobile" ? "PINKORI_MOBILE_CLIENT_ORIGIN" : "PINKORI_WEB_CLIENT_ORIGIN";
         return page(res, 503, "PINKORI Client is not configured", `Set ${envName} in the PINKORI ID Vercel project, then try again.`);
       }
