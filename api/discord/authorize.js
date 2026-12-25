@@ -49,8 +49,8 @@ module.exports = async function handler(req, res) {
   const clientOrigins = {
     web: "https://pinkori.vercel.app",
     mobile: "https://pinkori-mobile-client.vercel.app",
-    studio: process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app",
-    "web-studio": process.env.PINKORI_WEB_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"
+    studio: "https://pinkoristudio.vercel.app",
+    "web-studio": "https://pinkoristudio.vercel.app"
   };
   const clientOrigin = localOrigin || clientOrigins[client];
   if (!clientOrigin) {
