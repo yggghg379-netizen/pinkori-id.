@@ -6,6 +6,7 @@ const ALLOWED_ORIGINS = [
   "https://pinkori-mobile-client.vercel.app",
   process.env.PINKORI_STUDIO_ORIGIN,
   "https://pinkoristudio.vercel.app",
+  "https://pinkoristudio-mobile.vercel.app",
   process.env.PINKORI_WEB_STUDIO_ORIGIN,
   "https://studio.vercel.app"
 ].filter(Boolean);
