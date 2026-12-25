@@ -15,7 +15,7 @@ module.exports = async function handler(req, res) {
   // Public OAuth-start endpoint: clients must be able to inspect 403/404 before navigating away.
   const origin = req.headers.origin;
   const localOrigin = origin && isAllowedLocalOrigin(origin) ? origin : "";
-  const allowedOrigins = ["https://pinkori.vercel.app", "https://pinkori-mobile-client.vercel.app", process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app", process.env.PINKORI_WEB_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"];
+  const allowedOrigins = ["https://pinkori.vercel.app", "https://pinkori-mobile-client.vercel.app", "https://pinkoristudio-mobile.vercel.app", process.env.PINKORI_WEB_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"];
   if (origin && (allowedOrigins.includes(origin) || localOrigin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
@@ -49,7 +49,7 @@ module.exports = async function handler(req, res) {
   const clientOrigins = {
     web: "https://pinkori.vercel.app",
     mobile: "https://pinkori-mobile-client.vercel.app",
-    studio: "https://pinkoristudio.vercel.app",
+    studio: "https://pinkoristudio-mobile.vercel.app",
     "web-studio": "https://pinkoristudio.vercel.app"
   };
   const clientOrigin = localOrigin || clientOrigins[client];
