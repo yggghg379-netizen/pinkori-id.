@@ -15,7 +15,7 @@ module.exports = async function handler(req, res) {
   // Public OAuth-start endpoint: clients must be able to inspect 403/404 before navigating away.
   const origin = req.headers.origin;
   const localOrigin = origin && isAllowedLocalOrigin(origin) ? origin : "";
-  const allowedOrigins = ["https://pinkori.vercel.app", "https://pinkori-mobile-client.vercel.app"];
+  const allowedOrigins = ["https://pinkori.vercel.app", "https://pinkori-mobile-client.vercel.app", process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app", process.env.PINKORI_WEB_STUDIO_ORIGIN || "https://studio.vercel.app"];
   if (origin && (allowedOrigins.includes(origin) || localOrigin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
@@ -42,18 +42,20 @@ module.exports = async function handler(req, res) {
   if (isEmailLink && body.purpose !== "email-link") {
     return json(res, 400, { error: "Unsupported Discord authorization purpose." });
   }
-  if (!["web", "mobile", "studio"].includes(client)) {
-    return json(res, 400, { error: "Invalid client. Expected web, mobile, or studio." });
+  if (!["web", "mobile", "studio", "web-studio"].includes(client)) {
+    return json(res, 400, { error: "Invalid client. Expected web, mobile, studio, or web-studio." });
   }
 
   const clientOrigins = {
     web: "https://pinkori.vercel.app",
     mobile: "https://pinkori-mobile-client.vercel.app",
-    studio: process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"
+    studio: process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app",
+    "web-studio": process.env.PINKORI_WEB_STUDIO_ORIGIN || "https://studio.vercel.app"
   };
   const clientOrigin = localOrigin || clientOrigins[client];
   if (!clientOrigin) {
-    const envName = client === "studio" ? "PINKORI_STUDIO_ORIGIN" :
+    const envName = client === "web-studio" ? "PINKORI_WEB_STUDIO_ORIGIN" :
+      client === "studio" ? "PINKORI_STUDIO_ORIGIN" :
       client === "mobile" ? "PINKORI_MOBILE_CLIENT_ORIGIN" : "PINKORI_WEB_CLIENT_ORIGIN";
     return json(res, 503, { error: `Set ${envName} in the PINKORI ID Vercel project.` });
   }
@@ -80,7 +82,7 @@ module.exports = async function handler(req, res) {
     }
 
     // Studio can reuse an existing PINKORI ID session without asking for Discord authorization again.
-    if (client === "studio") {
+    if (client === "studio" || client === "web-studio") {
       const sessionId = readCookie(req, "__Host-pinkori_session");
       if (sessionId) {
         const sessionData = await redis(["GET", `pinkori:session:${sha256(sessionId)}`]);
