@@ -10,9 +10,21 @@ const ALLOWED_ORIGINS = [
   "https://studio.vercel.app"
 ].filter(Boolean);
 
+function isAllowedOrigin(value) {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "https:" || parsed.origin !== value) return false;
+    return ALLOWED_ORIGINS.includes(parsed.origin) ||
+      parsed.hostname === "pinkoristudio.vercel.app" ||
+      parsed.hostname === "studio.vercel.app";
+  } catch (_) {
+    return false;
+  }
+}
+
 module.exports = async function handler(req, res) {
   const origin = req.headers.origin;
-  if (!origin || !ALLOWED_ORIGINS.includes(origin)) return json(res, 403, { error: "Origin is not allowed." });
+  if (!origin || !isAllowedOrigin(origin)) return json(res, 403, { error: "Origin is not allowed." });
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
